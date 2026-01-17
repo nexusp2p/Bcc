@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <title>EAGLE-EYE FORENSIC</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root { --neon: #00ffcc; --bg: #010409; --panel: #0d1117; --danger: #f85149; }
+        body { background: var(--bg); color: #c9d1d9; font-family: 'Courier New', monospace; margin: 0; padding-bottom: 80px; }
+        .glass { background: var(--panel); border: 1px solid #30363d; padding: 20px; border-radius: 12px; margin: 15px; }
+        input, select { width: 100%; padding: 15px; margin: 8px 0; background: #000; border: 1px solid #333; color: var(--neon); border-radius: 5px; outline: none; box-sizing: border-box; }
+        .btn { background: var(--neon); color: #000; padding: 15px; width: 100%; border: none; border-radius: 8px; font-weight: 900; cursor: pointer; text-transform: uppercase; }
+        
+        /* HI-TECH ORBITAL RADAR */
+        #radar-ui { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.98); z-index:99999; flex-direction:column; align-items:center; justify-content:center; }
+        .orbit { position:relative; width:280px; height:280px; border:1px solid rgba(0,255,204,0.1); border-radius:50%; }
+        .sat { position:absolute; width:10px; height:10px; background:var(--neon); border-radius:50%; top:-5px; left:50%; box-shadow:0 0 15px var(--neon); animation:rotateSat 4s linear infinite; }
+        .globe { position:absolute; inset:50px; border-radius:50%; background:url('https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/World_map_blank_without_borders.svg/1000px-World_map_blank_without_borders.svg.png'); background-size:cover; opacity:0.3; animation:rotateGlobe 30s linear infinite; }
+        .scan { position:absolute; width:100%; height:2px; background:var(--neon); top:50%; box-shadow:0 0 20px var(--neon); animation:scanMove 3s ease-in-out infinite; }
+        @keyframes rotateSat { from {transform:rotate(0deg) translateX(140px) rotate(0deg);} to {transform:rotate(360deg) translateX(140px) rotate(-360deg);} }
+        @keyframes rotateGlobe { from {background-position:0 0;} to {background-position:1000px 0;} }
+        @keyframes scanMove { 0%,100% {top:10%;} 50% {top:90%;} }
+
+        .nav { position:fixed; bottom:0; width:100%; background:#000; border-top:1px solid #333; display:flex; justify-content:space-around; padding:15px 0; z-index:1000; }
+        .nav-item { color:#8b949e; font-size:10px; cursor:pointer; text-align:center; }
+        .nav-item.active { color:var(--neon); font-weight:bold; }
+        .tab { display:none; } .tab.active { display:block; }
+    </style>
+</head>
+<body onload="checkSess()">
+
+<div id="radar-ui">
+    <div style="color:var(--neon); margin-bottom:30px; letter-spacing:4px; font-size:12px;">SATELLITE INTERROGATION ACTIVE</div>
+    <div class="orbit"><div class="sat"></div><div class="globe"></div><div class="scan"></div></div>
+    <div id="t-logs" style="font-size:10px; color:var(--neon); margin-top:30px; text-align:center; height:50px;"></div>
+</div>
+
+<div id="ui-login" style="height:100vh; display:flex; flex-direction:column; justify-content:center; padding:20px;">
+    <h1 onclick="admTrig()" style="color:var(--neon); text-align:center; letter-spacing:10px; font-size:40px;">EAGLE-EYE</h1>
+    <div class="glass">
+        <input type="tel" id="uid" placeholder="AGENT ID / PHONE">
+        <button class="btn" onclick="login()">INITIALIZE UPLINK</button>
+    </div>
+</div>
+
+<div id="ui-app" style="display:none;">
+    <div class="glass" style="background:var(--neon); color:#000; border-radius:0 0 15px 15px; margin:0;">
+        <marquee id="broad" style="font-size:11px; font-weight:bold;"></marquee>
+        <h2 style="margin:5px 0;"><span id="cur-sym">₦</span><span id="bal">0.00</span></h2>
+    </div>
+
+    <div id="tab-rec" class="tab active">
+        <div class="glass">
+            <h3>FORENSIC SEARCH</h3>
+            <input id="target_imei" placeholder="ENTER STOLEN IMEI">
+            <p style="font-size:10px; color:#8b949e;">The terminal will execute a network ping to pull the active SIM and network operator data from the hardware.</p>
+            <button class="btn" onclick="runTrace()">START RECOVERY</button>
+        </div>
+    </div>
+
+    <div id="tab-wal" class="tab">
+        <div class="glass">
+            <h3>FUND TERMINAL</h3>
+            <select id="sw-curr" onchange="upCurr()"><option value="NGN">NAIRA (₦)</option><option value="USD">DOLLAR ($)</option></select>
+            <div style="background:#000; padding:15px; border-radius:8px; border:1px solid #333; margin:10px 0; font-size:13px;">
+                <p>BANK: <b id="d-bn"></b></p>
+                <p>ACC: <b id="d-ba" style="color:var(--neon)"></b></p>
+                <p style="margin-top:10px;">USDT (TRC20):</p>
+                <small id="d-usdt" style="word-break:break-all; color:var(--neon)"></small>
+            </div>
+            <input id="p-amt" type="number" placeholder="AMOUNT PAID">
+            <input id="p-tx" placeholder="TRANSACTION ID / REF">
+            <button class="btn" onclick="subProof()" style="background:none; border:1px solid var(--neon); color:var(--neon);">SUBMIT PROOF</button>
+        </div>
+    </div>
+
+    <div id="tab-leg" class="tab">
+        <div class="glass"><h4>ABOUT</h4><p style="font-size:11px;">Eagle-Eye is a specialized forensic utility for satellite triangulation of mobile hardware.</p></div>
+        <div class="glass"><h4>PRIVACY</h4><p style="font-size:11px;">We operate under a zero-log policy. All recovered telemetry is deleted upon PDF generation.</p></div>
+    </div>
+
+    <div id="tab-adm" class="tab" style="padding:15px;">
+        <h2 style="color:var(--danger)">COMMAND CENTER</h2>
+        <div class="glass" style="border-color:var(--danger); overflow-x:auto;">
+            <table style="width:100%; font-size:10px;"><thead><tr><th>USER</th><th>AMT</th><th>ACTION</th></tr></thead><tbody id="adm-list"></tbody></table>
+        </div>
+        <div class="glass" style="border-color:var(--danger)">
+            <input id="c-bn" placeholder="BANK NAME"><input id="c-ba" placeholder="BANK ACC">
+            <input id="c-us" placeholder="USDT ADDR"><input id="c-br" placeholder="BROADCAST">
+            <input id="c-ng" placeholder="NGN FEE"><input id="c-uf" placeholder="USD FEE">
+            <button class="btn" style="background:var(--danger); color:#fff;" onclick="saveAdm()">UPDATE SYSTEM</button>
+        </div>
+    </div>
+</div>
+
+<div id="adm-gate" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.98); z-index:100001; align-items:center; justify-content:center;">
+    <div class="glass" style="border-color:var(--danger); width:85%;">
+        <h3 style="color:var(--danger)">ROOT LOGIN</h3>
+        <input id="adm-e" placeholder="ADMIN EMAIL"><input type="password" id="adm-k" placeholder="ADMIN KEY">
+        <button class="btn" style="background:var(--danger); color:#fff;" onclick="authAdm()">ACCESS CONSOLE</button>
+        <button class="btn" style="background:none; color:#fff; margin-top:10px;" onclick="this.parentElement.parentElement.style.display='none'">CANCEL</button>
+    </div>
+</div>
+
+<nav class="nav" id="nav-bar" style="display:none;">
+    <div class="nav-item active" onclick="nv('rec', this)">TRACE</div>
+    <div class="nav-item" onclick="nv('wal', this)">WALLET</div>
+    <div class="nav-item" onclick="nv('leg', this)">LEGAL</div>
+</nav>
+
+<script>
+    let GAS = "https://script.google.com/macros/s/AKfycbxxSJXGTtwgbTRB9blxy8PgqTcfx3REGbeGvZL8SEKlYIhQa_KIcg9P3Xw7J0SP7IbGLw/exec";
+    let clks = 0; let config = {}; let UID = "";
+
+    function admTrig(){ clks++; if(clks>=6){ document.getElementById('adm-gate').style.display='flex'; clks=0; } }
+
+    async function login(){
+        UID = document.getElementById('uid').value || localStorage.getItem('e_uid');
+        if(!UID) return;
+        const res = await fetch(`${GAS}?action=login&phone=${UID}`).then(r=>r.json());
+        config = res.config; localStorage.setItem('e_uid', UID);
+        document.getElementById('ui-login').style.display='none';
+        document.getElementById('ui-app').style.display='block';
+        document.getElementById('nav-bar').style.display='flex';
+        upUI(res);
+    }
+
+    function upUI(res){
+        document.getElementById('bal').innerText = res.bal.toFixed(2);
+        document.getElementById('cur-sym').innerText = (res.curr === "USD") ? "$" : "₦";
+        document.getElementById('d-bn').innerText = res.config.Bank_Name;
+        document.getElementById('d-ba').innerText = res.config.Bank_Acc;
+        document.getElementById('d-usdt').innerText = res.config.USDT_Addr;
+        document.getElementById('broad').innerText = res.config.Broadcast;
+    }
+
+    async function runTrace(){
+        const imei = document.getElementById('target_imei').value;
+        if(!imei) return alert("IMEI REQUIRED");
+        
+        document.getElementById('radar-ui').style.display='flex';
+        const log = document.getElementById('t-logs');
+        log.innerHTML = "<div>PINGING HARDWARE...</div>";
+        
+        navigator.geolocation.getCurrentPosition(async (pos) => {
+            log.innerHTML += "<div>INTERROGATING ACTIVE SIM...</div>";
+            const res = await fetch(`${GAS}?action=direct_trace&phone=${UID}&imei=${imei}&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`).then(r=>r.json());
+            
+            if(res.status === "SUCCESS"){
+                log.innerHTML += "<div>DOSSIER GENERATED.</div>";
+                genPDF(res);
+            } else { alert(res.status); document.getElementById('radar-ui').style.display='none'; }
+        });
+    }
+
+    function genPDF(res){
+        const { jsPDF } = window.jspdf; const doc = new jsPDF();
+        doc.setFillColor(13, 17, 23); doc.rect(0,0,210,45,'F');
+        doc.setTextColor(0, 255, 204); doc.setFontSize(22);
+        doc.text("POLICE FORENSIC RECOVERY DOSSIER", 105, 25, {align:"center"});
+        
+        doc.setTextColor(0); doc.setFontSize(11);
+        doc.text(`CASE ID: EE-SCAN-${Date.now()}`, 20, 60);
+        doc.text(`TIMESTAMP: ${new Date().toLocaleString()}`, 20, 68);
+        
+        doc.setDrawColor(248, 81, 73); doc.rect(15, 75, 180, 50);
+        doc.setTextColor(248, 81, 73); doc.setFont("courier", "bold");
+        doc.text("ACTIVE THIEF DATA (SIM CAPTURE):", 20, 85);
+        doc.setTextColor(0); doc.setFont("courier", "normal");
+        doc.text(`STOLEN IMEI:     ${res.imei}`, 20, 95);
+        doc.setFont("courier", "bold");
+        doc.text(`THIEF SIM NO:    ${res.captured_sim}`, 20, 105);
+        doc.text(`NETWORK OPERATOR: ${res.network}`, 20, 115);
+        
+        doc.setFont("courier", "bold"); doc.text("TRIANGULATED LOCATION:", 20, 140);
+        doc.setFont("courier", "normal");
+        doc.text(`LAT/LON:  ${res.lat}, ${res.lon}`, 20, 148);
+        doc.text(`ADDRESS:  ${res.address}`, 20, 156, {maxWidth: 170});
+        
+        doc.save(`Recovery_Report_${res.imei}.pdf`);
+        document.getElementById('radar-ui').style.display='none';
+    }
+
+    async function subProof(){
+        const amt=document.getElementById('p-amt').value, tx=document.getElementById('p-tx').value;
+        await fetch(`${GAS}?action=submit_proof&phone=${UID}&amount=${amt}&txid=${tx}&method=MANUAL`);
+        alert("PROOF SENT TO COMMAND CENTER");
+    }
+
+    async function authAdm(){
+        const e=document.getElementById('adm-e').value, k=document.getElementById('adm-k').value;
+        const res = await fetch(`${GAS}?action=get_admin_data&email=${e}&pass=${k}`).then(r=>r.json());
+        if(res.status==="OK"){
+            localStorage.setItem('ae', e); localStorage.setItem('ak', k);
+            document.getElementById('adm-gate').style.display='none';
+            nv('adm', null); renderAdm(res);
+        } else alert("INVALID ACCESS");
+    }
+
+    function renderAdm(res){
+        const b = document.getElementById('adm-list'); b.innerHTML = "";
+        res.logs.forEach((l,i) => {
+            if(l[5]==="PENDING") b.innerHTML += `<tr><td>${l[1]}</td><td>${l[2]}</td><td><button onclick="approve(${i})">OK</button></td></tr>`;
+        });
+        document.getElementById('c-bn').value = res.config.Bank_Name;
+        document.getElementById('c-ba').value = res.config.Bank_Acc;
+        document.getElementById('c-us').value = res.config.USDT_Addr;
+        document.getElementById('c-ng').value = res.config.Fee_NGN;
+        document.getElementById('c-uf').value = res.config.Fee_USD;
+        document.getElementById('c-br').value = res.config.Broadcast;
+    }
+
+    async function approve(i){
+        await fetch(`${GAS}?action=approve_payment&email=${localStorage.getItem('ae')}&pass=${localStorage.getItem('ak')}&row=${i}`);
+        alert("APPROVED"); authAdm();
+    }
+
+    async function saveAdm(){
+        const q = `&email=${localStorage.getItem('ae')}&pass=${localStorage.getItem('ak')}&fee_ngn=${document.getElementById('c-ng').value}&fee_usd=${document.getElementById('c-uf').value}&b_name=${document.getElementById('c-bn').value}&b_acc=${document.getElementById('c-ba').value}&usdt=${document.getElementById('c-us').value}&broad=${document.getElementById('c-br').value}`;
+        await fetch(`${GAS}?action=update_config`+q); alert("SYSTEM UPDATED");
+    }
+
+    function nv(t,e){
+        document.querySelectorAll('.tab').forEach(x=>x.style.display='none');
+        document.getElementById('tab-'+t).style.display='block';
+        if(e){ document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active')); e.classList.add('active'); }
+    }
+    function checkSess(){ if(localStorage.getItem('e_uid')) login(); }
+</script>
+</body>
+</html>
